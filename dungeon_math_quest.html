@@ -1,0 +1,2627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dungeon Math Quest</title>
+    <style>
+        :root {
+            --bg-top: #14122b;
+            --bg-mid: #231f4d;
+            --bg-bot: #372c74;
+            --parchment: #fffdf7;
+            --parchment-edge: #f59e0b;
+            --ink-dark: #1e1b4b;
+            --ink-muted: #4b5563;
+            --emerald: #10b981;
+            --emerald-dark: #047857;
+            --amber: #f59e0b;
+            --amber-dark: #b45309;
+            --violet: #7c3aed;
+            --violet-dark: #5b21b6;
+            --sky: #0284c7;
+            --rose: #e11d48;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            font-family: "Trebuchet MS", "Comic Sans MS", system-ui, -apple-system, sans-serif;
+            background: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+            color: var(--ink-dark);
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Ambient twinkling dungeon torches & stars */
+        .bg-stars {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .star-dot {
+            position: absolute;
+            border-radius: 9999px;
+            background: #fde68a;
+            opacity: 0.55;
+            animation: twinkle 3.4s infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { transform: scale(0.85); opacity: 0.28; }
+            50% { transform: scale(1.3); opacity: 0.85; }
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-7px); }
+        }
+
+        @keyframes heroLunge {
+            0% { transform: translateX(0) scale(1); }
+            45% { transform: translateX(46px) scale(1.12); }
+            100% { transform: translateX(0) scale(1); }
+        }
+
+        @keyframes monsterHit {
+            0% { transform: translateX(0) rotate(0deg); filter: brightness(1); }
+            25% { transform: translateX(14px) rotate(6deg); filter: brightness(2.1) saturate(2); }
+            55% { transform: translateX(-10px) rotate(-5deg); filter: brightness(1.5); }
+            100% { transform: translateX(0) rotate(0deg); filter: brightness(1); }
+        }
+
+        @keyframes monsterWiggle {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px) rotate(-4deg); }
+            75% { transform: translateX(10px) rotate(4deg); }
+        }
+
+        @keyframes spellBolt {
+            0% { opacity: 1; transform: translate(-70px, 0) scale(0.7); }
+            65% { opacity: 1; transform: translate(65px, -10px) scale(1.35); }
+            100% { opacity: 0; transform: translate(95px, -16px) scale(1.6); }
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.86); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.5); }
+            50% { box-shadow: 0 0 0 8px rgba(167, 139, 250, 0); }
+        }
+
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.95); }
+            100% { opacity: 0; transform: translate(-50%, -34px) scale(1.12); }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .app-shell {
+            position: relative;
+            z-index: 2;
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 12px 14px 28px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* Top HUD */
+        .top-hud {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: rgba(17, 15, 42, 0.85);
+            border: 2px solid rgba(251, 191, 36, 0.45);
+            border-radius: 20px;
+            padding: 8px 14px;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+            color: #ffffff;
+        }
+
+        .brand-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 900;
+            font-size: 1.08rem;
+            color: #fde68a;
+            letter-spacing: 0.2px;
+        }
+
+        .hud-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hud-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border-radius: 9999px;
+            padding: 6px 12px;
+            font-weight: 800;
+            font-size: 0.9rem;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            cursor: pointer;
+            transition: transform 0.12s ease, background 0.15s ease;
+        }
+
+        .hud-chip:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        .hud-chip:active {
+            transform: scale(0.95);
+        }
+
+        .gem-chip {
+            background: rgba(245, 158, 11, 0.24);
+            border-color: #fbbf24;
+            color: #fef3c7;
+            cursor: default;
+        }
+
+        /* Parchment Card */
+        .storybook-card {
+            background: var(--parchment);
+            border: 4px solid var(--parchment-edge);
+            border-radius: 26px;
+            padding: 18px 16px;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+            animation: popIn 0.25s ease-out;
+        }
+
+        .game-title {
+            margin: 6px 0 6px;
+            font-size: clamp(1.75rem, 4.4vw, 2.6rem);
+            line-height: 1.12;
+            font-weight: 900;
+            color: #312e81;
+            text-align: center;
+        }
+
+        .subtitle {
+            margin: 0 auto 16px;
+            max-width: 650px;
+            text-align: center;
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: #4c1d95;
+            line-height: 1.4;
+        }
+
+        /* Start Screen Selectors */
+        .setup-section {
+            background: #fefce8;
+            border: 2px solid #fde68a;
+            border-radius: 20px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+        }
+
+        .setup-label {
+            display: block;
+            text-align: center;
+            font-size: 0.84rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #92400e;
+            margin-bottom: 10px;
+        }
+
+        .hero-picker-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .hero-card {
+            background: #ffffff;
+            border: 3px solid #cbd5e1;
+            border-radius: 18px;
+            padding: 10px 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .hero-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .hero-card.active {
+            border-color: #7c3aed;
+            background: #f5f3ff;
+            box-shadow: 0 6px 14px rgba(124, 58, 237, 0.22);
+        }
+
+        .hero-card strong {
+            display: block;
+            font-size: 0.96rem;
+            color: #1e1b4b;
+            margin-top: 4px;
+        }
+
+        .hero-card span {
+            display: block;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #6b7280;
+        }
+
+        .pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .choice-pill {
+            border: 2px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            border-radius: 9999px;
+            padding: 8px 14px;
+            font-weight: 800;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+
+        .choice-pill:hover {
+            border-color: #8b5cf6;
+        }
+
+        .choice-pill.active {
+            background: #6d28d9;
+            border-color: #4c1d95;
+            color: #ffffff;
+            box-shadow: 0 4px 10px rgba(109, 40, 217, 0.3);
+        }
+
+        .choice-pill.style-active {
+            background: #0284c7;
+            border-color: #0369a1;
+            color: #ffffff;
+            box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3);
+        }
+
+        /* 3D Arcade Quest Buttons */
+        .btn-quest {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 20px;
+            padding: 13px 18px;
+            font-family: inherit;
+            font-weight: 900;
+            color: #ffffff;
+            cursor: pointer;
+            transition: transform 0.1s ease, filter 0.15s ease;
+            text-align: center;
+        }
+
+        .btn-quest:hover {
+            filter: brightness(1.06);
+        }
+
+        .btn-quest:active {
+            transform: translateY(4px);
+        }
+
+        .btn-green {
+            background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 5px 0 #065f46;
+        }
+
+        .btn-green:active {
+            box-shadow: 0 1px 0 #065f46;
+        }
+
+        .btn-purple {
+            background: linear-gradient(180deg, #8b5cf6 0%, #6d28d9 100%);
+            box-shadow: 0 5px 0 #4c1d95;
+        }
+
+        .btn-purple:active {
+            box-shadow: 0 1px 0 #4c1d95;
+        }
+
+        .btn-amber {
+            background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 5px 0 #92400e;
+        }
+
+        .btn-amber:active {
+            box-shadow: 0 1px 0 #92400e;
+        }
+
+        .btn-crimson {
+            background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+            box-shadow: 0 5px 0 #881337;
+        }
+
+        .btn-crimson:active {
+            box-shadow: 0 1px 0 #881337;
+        }
+
+        .difficulty-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .difficulty-grid .btn-quest {
+            min-height: 76px;
+        }
+
+        /* ==================== BATTLE ARENA ==================== */
+        .battle-arena {
+            position: relative;
+            background: radial-gradient(circle at 50% 25%, #3b2d71 0%, #1e1842 68%, #130f2b 100%);
+            border: 3px solid #6366f1;
+            border-radius: 22px;
+            padding: 12px 14px 14px;
+            color: #ffffff;
+            overflow: hidden;
+            margin-bottom: 12px;
+            box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55);
+        }
+
+        .arena-top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .floor-badge {
+            background: rgba(251, 191, 36, 0.2);
+            border: 1.5px solid #fbbf24;
+            color: #fde68a;
+            border-radius: 9999px;
+            padding: 4px 12px;
+            font-size: 0.85rem;
+            font-weight: 900;
+        }
+
+        .arena-style-switcher {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .mini-style-btn {
+            border: 1.5px solid rgba(255, 255, 255, 0.28);
+            background: rgba(255, 255, 255, 0.12);
+            color: #e0e7ff;
+            border-radius: 9999px;
+            padding: 4px 10px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.12s ease;
+        }
+
+        .mini-style-btn.active {
+            background: #0ea5e9;
+            border-color: #7dd3fc;
+            color: #ffffff;
+        }
+
+        .combatants-stage {
+            position: relative;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 4px 4px;
+        }
+
+        .combatant-col {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-plate {
+            width: 100%;
+            max-width: 215px;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            border-radius: 14px;
+            padding: 6px 10px;
+            text-align: center;
+        }
+
+        .status-name {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.84rem;
+            font-weight: 900;
+            margin-bottom: 4px;
+        }
+
+        .hearts-row {
+            font-size: 0.95rem;
+            letter-spacing: 2px;
+        }
+
+        .hp-track {
+            width: 100%;
+            height: 11px;
+            background: #334155;
+            border-radius: 9999px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+
+        .hp-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #f43f5e 0%, #fb7185 100%);
+            transition: width 0.35s ease;
+        }
+
+        .sprite-wrap {
+            width: 112px;
+            height: 112px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: floatSlow 3.1s ease-in-out infinite;
+        }
+
+        .sprite-wrap.hero-lunge {
+            animation: heroLunge 0.52s ease-out;
+        }
+
+        .sprite-wrap.monster-hit {
+            animation: monsterHit 0.55s ease-out;
+        }
+
+        .sprite-wrap.monster-wiggle {
+            animation: monsterWiggle 0.45s ease-in-out;
+        }
+
+        .vs-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .vs-badge {
+            background: #f59e0b;
+            color: #1e1b4b;
+            font-weight: 900;
+            font-size: 0.85rem;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            box-shadow: 0 3px 0 #92400e;
+        }
+
+        .spell-projectile {
+            position: absolute;
+            left: 50%;
+            top: 52%;
+            font-size: 2.3rem;
+            pointer-events: none;
+            z-index: 10;
+            animation: spellBolt 0.55s ease-out forwards;
+        }
+
+        .floating-callout {
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-weight: 900;
+            font-size: 1.05rem;
+            color: #fde047;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+            pointer-events: none;
+            animation: floatUpFade 0.95s ease-out forwards;
+            z-index: 12;
+            white-space: nowrap;
+        }
+
+        .monster-speech {
+            margin-top: 6px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            border-radius: 14px;
+            padding: 6px 12px;
+            text-align: center;
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: #fef08a;
+        }
+
+        /* ==================== QUESTION & VISUAL BOARD ==================== */
+        .question-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .topic-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #ede9fe;
+            color: #5b21b6;
+            border: 2px solid #c4b5fd;
+            border-radius: 9999px;
+            padding: 5px 12px;
+            font-size: 0.85rem;
+            font-weight: 900;
+        }
+
+        .action-tools {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tool-btn {
+            border: 2px solid #fbbf24;
+            background: #fef3c7;
+            color: #92400e;
+            border-radius: 9999px;
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            font-weight: 900;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+
+        .tool-btn:active {
+            transform: scale(0.95);
+        }
+
+        .prompt-box {
+            background: #f8fafc;
+            border: 3px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 14px 16px;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .story-text {
+            font-size: clamp(1.08rem, 2.7vw, 1.32rem);
+            font-weight: 800;
+            color: #1e1b4b;
+            line-height: 1.45;
+            margin: 0 0 8px;
+        }
+
+        .equation-banner {
+            display: inline-block;
+            background: #eef2ff;
+            border: 2.5px solid #818cf8;
+            color: #312e81;
+            border-radius: 16px;
+            padding: 8px 18px;
+            font-size: clamp(1.55rem, 4.5vw, 2.2rem);
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
+
+        .numbers-only-hero {
+            padding: 14px 10px;
+        }
+
+        .numbers-only-equation {
+            font-size: clamp(2.1rem, 6vw, 3.1rem);
+            font-weight: 900;
+            color: #1e1b4b;
+            letter-spacing: 2px;
+        }
+
+        /* Visual Helper Stage */
+        .visual-stage {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 12px;
+            padding: 12px;
+            background: #ffffff;
+            border: 2.5px dashed #a5b4fc;
+            border-radius: 18px;
+            min-height: 92px;
+        }
+
+        .group-cluster {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            background: #f5f3ff;
+            border: 2px solid #c4b5fd;
+            border-radius: 16px;
+            padding: 8px 12px;
+        }
+
+        .cluster-label {
+            font-size: 0.78rem;
+            font-weight: 900;
+            color: #5b21b6;
+            background: #ede9fe;
+            padding: 2px 8px;
+            border-radius: 9999px;
+        }
+
+        .items-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+            max-width: 240px;
+        }
+
+        .count-token {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: #fef9c3;
+            border: 2px solid #facc15;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.45rem;
+            cursor: pointer;
+            transition: transform 0.12s ease, background 0.15s ease;
+        }
+
+        .count-token.tens-bar {
+            width: auto;
+            padding: 0 10px;
+            background: #e0f2fe;
+            border-color: #38bdf8;
+            font-size: 0.95rem;
+            font-weight: 900;
+            color: #0369a1;
+        }
+
+        .count-token.counted {
+            background: #d1fae5;
+            border-color: #10b981;
+            transform: scale(1.08);
+        }
+
+        .count-token.crossed {
+            opacity: 0.42;
+            background: #fee2e2;
+            border-color: #f87171;
+        }
+
+        .count-token.crossed::after {
+            content: "✖";
+            position: absolute;
+            color: #dc2626;
+            font-size: 1.35rem;
+            font-weight: 900;
+        }
+
+        .token-badge {
+            position: absolute;
+            top: -7px;
+            right: -7px;
+            background: #059669;
+            color: #ffffff;
+            font-size: 0.68rem;
+            font-weight: 900;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 4px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+        }
+
+        .operator-sign {
+            font-size: 1.9rem;
+            font-weight: 900;
+            color: #4f46e5;
+        }
+
+        /* Rune Stones for Patterns */
+        .rune-stone {
+            min-width: 68px;
+            background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+            border: 3px solid #94a3b8;
+            border-radius: 16px;
+            padding: 8px 10px;
+            color: #f8fafc;
+            text-align: center;
+            box-shadow: 0 4px 0 #0f172a;
+        }
+
+        .rune-stone.mystery-stone {
+            background: linear-gradient(180deg, #7c3aed 0%, #4c1d95 100%);
+            border-color: #c4b5fd;
+            animation: pulseGlow 2s infinite;
+        }
+
+        .rune-num {
+            display: block;
+            font-size: 1.45rem;
+            font-weight: 900;
+            color: #fde047;
+        }
+
+        .rune-pips {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 3px;
+            margin-top: 5px;
+            max-width: 60px;
+            margin-inline: auto;
+        }
+
+        .pip-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 9999px;
+            background: #38bdf8;
+        }
+
+        /* Magic Balance Scale for Algebra */
+        .balance-pan {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            background: #f0fdf4;
+            border: 2.5px solid #86efac;
+            border-radius: 16px;
+            padding: 10px 12px;
+            min-width: 130px;
+        }
+
+        .mystery-slot {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: 2.5px dashed #7c3aed;
+            background: #ede9fe;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            cursor: pointer;
+        }
+
+        .mystery-slot.revealed {
+            background: #ddd6fe;
+            border-style: solid;
+        }
+
+        /* 4 Answer Spell Buttons */
+        .answers-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        @media (min-width: 640px) {
+            .answers-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        .answer-btn {
+            background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+            border: 3px solid #818cf8;
+            box-shadow: 0 5px 0 #4f46e5;
+            border-radius: 18px;
+            padding: 14px 10px;
+            font-family: inherit;
+            font-size: 1.65rem;
+            font-weight: 900;
+            color: #1e1b4b;
+            cursor: pointer;
+            transition: transform 0.1s ease, background 0.15s ease;
+        }
+
+        .answer-btn:hover:not(:disabled) {
+            background: #eef2ff;
+            transform: translateY(-2px);
+        }
+
+        .answer-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #4f46e5;
+        }
+
+        .answer-btn.correct-hit {
+            background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+            border-color: #059669;
+            box-shadow: 0 5px 0 #065f46;
+            color: #ffffff;
+        }
+
+        .answer-btn.wrong-try {
+            background: #fee2e2;
+            border-color: #f87171;
+            box-shadow: 0 3px 0 #dc2626;
+            color: #991b1b;
+            opacity: 0.72;
+            cursor: not-allowed;
+        }
+
+        .guide-banner {
+            background: #fef3c7;
+            border: 2px solid #f59e0b;
+            border-radius: 14px;
+            padding: 9px 14px;
+            text-align: center;
+            font-size: 0.96rem;
+            font-weight: 800;
+            color: #78350f;
+        }
+
+        /* Victory & Defeat Screens */
+        .victory-box {
+            text-align: center;
+            padding: 16px 10px;
+        }
+
+        .victory-sticker-showcase {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(180deg, #fef9c3 0%, #fde68a 100%);
+            border: 4px solid #f59e0b;
+            border-radius: 24px;
+            padding: 18px 28px;
+            margin: 12px 0 18px;
+            box-shadow: 0 10px 24px rgba(245, 158, 11, 0.3);
+        }
+
+        /* Modal */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 12, 41, 0.78);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-card {
+            background: #fffdf7;
+            border: 4px solid #f59e0b;
+            border-radius: 26px;
+            max-width: 620px;
+            width: 100%;
+            max-height: 86vh;
+            overflow-y: auto;
+            padding: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+        }
+
+        .sticker-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+            gap: 10px;
+            margin: 14px 0 18px;
+        }
+
+        .sticker-tile {
+            border-radius: 16px;
+            padding: 10px 8px;
+            text-align: center;
+            border: 2.5px solid #cbd5e1;
+            background: #f1f5f9;
+        }
+
+        .sticker-tile.unlocked {
+            background: #fefce8;
+            border-color: #f59e0b;
+        }
+
+        .sticker-tile .emoji {
+            font-size: 2.1rem;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .sticker-tile.locked .emoji {
+            filter: grayscale(1) opacity(0.35);
+        }
+    </style>
+</head>
+<body>
+    <!-- Ambient Starfield -->
+    <div id="bgStars" class="bg-stars" aria-hidden="true"></div>
+
+    <div class="app-shell">
+        <!-- Top Navigation & Gem Counter -->
+        <header class="top-hud">
+            <div class="brand-pill">
+                <span>⚔️</span>
+                <span>Dungeon Math Quest</span>
+            </div>
+            <div class="hud-controls">
+                <div class="hud-chip gem-chip" title="Total Treasure Gems">
+                    <span>💎</span>
+                    <span id="gemCountDisplay">0</span>
+                </div>
+                <button id="trophyBtn" type="button" class="hud-chip">
+                    <span>🏆</span>
+                    <span>Trophies (<span id="stickerCountDisplay">0</span>/10)</span>
+                </button>
+                <button id="soundToggleBtn" type="button" class="hud-chip" aria-label="Toggle Sound">
+                    <span id="soundIcon">🔊</span>
+                    <span id="soundLabel">Sound On</span>
+                </button>
+                <button id="homeBtn" type="button" class="hud-chip hidden">
+                    <span>🏰</span>
+                    <span>Entrance</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== SCREEN 1: DUNGEON ENTRANCE ==================== -->
+        <main id="startScreen" class="storybook-card">
+            <h1 class="game-title">⚔️ Dungeon Math Quest 🐉</h1>
+            <p class="subtitle">
+                Pick your fantasy hero, choose how you want to solve math spells, and defeat the dungeon monsters to win legendary treasure!
+            </p>
+
+            <!-- Step 1: Choose Hero -->
+            <div class="setup-section">
+                <span class="setup-label">1. Choose Your Dungeon Hero</span>
+                <div id="heroPickerGrid" class="hero-picker-grid">
+                    <button type="button" class="hero-card active" data-hero="knight">
+                        <div style="font-size:2.3rem;">🛡️</div>
+                        <strong>Brave Knight</strong>
+                        <span>Sword Slash ⚔️</span>
+                    </button>
+                    <button type="button" class="hero-card" data-hero="wizard">
+                        <div style="font-size:2.3rem;">🧙‍♂️</div>
+                        <strong>Star Wizard</strong>
+                        <span>Lightning Bolt ⚡</span>
+                    </button>
+                    <button type="button" class="hero-card" data-hero="ranger">
+                        <div style="font-size:2.3rem;">🏹</div>
+                        <strong>Forest Ranger</strong>
+                        <span>Starlight Arrow 🌟</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 2: Question Presentation Mode -->
+            <div class="setup-section">
+                <span class="setup-label">2. Choose Question Style (Switch Anytime!)</span>
+                <div id="styleSelectorRow" class="pill-row">
+                    <button type="button" class="choice-pill style-active" data-style="visual">
+                        🖼️ Visual Helpers
+                    </button>
+                    <button type="button" class="choice-pill" data-style="word">
+                        📜 Word Problems
+                    </button>
+                    <button type="button" class="choice-pill" data-style="numbers">
+                        🔢 Numbers Only
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 3: Math Spell Focus -->
+            <div class="setup-section">
+                <span class="setup-label">3. Choose Math Spell Focus</span>
+                <div id="topicSelectorRow" class="pill-row">
+                    <button type="button" class="choice-pill active" data-topic="all">
+                        ✨ All Magic
+                    </button>
+                    <button type="button" class="choice-pill" data-topic="arithmetic">
+                        ➕➖ Add &amp; Sub
+                    </button>
+                    <button type="button" class="choice-pill" data-topic="multiply">
+                        🥚 Groups (×)
+                    </button>
+                    <button type="button" class="choice-pill" data-topic="patterns">
+                        🪨 Patterns
+                    </button>
+                    <button type="button" class="choice-pill" data-topic="algebra">
+                        🔮 Mystery Runes
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 4: Difficulty Level -->
+            <div class="setup-section" style="margin-bottom:0;">
+                <span class="setup-label">4. Enter the Dungeon!</span>
+                <div class="difficulty-grid">
+                    <button type="button" class="btn-quest btn-green" data-difficulty="apprentice">
+                        <span style="font-size:1.15rem;">🌱 Apprentice</span>
+                        <span style="font-size:0.78rem; font-weight:700; opacity:0.95;">5 Floors • Numbers to 10</span>
+                    </button>
+                    <button type="button" class="btn-quest btn-purple" data-difficulty="wizard">
+                        <span style="font-size:1.15rem;">🔮 Spellcaster</span>
+                        <span style="font-size:0.78rem; font-weight:700; opacity:0.95;">5 Floors • Numbers to 20</span>
+                    </button>
+                    <button type="button" class="btn-quest btn-amber" data-difficulty="grand">
+                        <span style="font-size:1.15rem;">👑 Grand Quest</span>
+                        <span style="font-size:0.78rem; font-weight:700; opacity:0.95;">5 Floors • Numbers to 30</span>
+                    </button>
+                    <button type="button" class="btn-quest btn-crimson" data-difficulty="master">
+                        <span style="font-size:1.15rem;">🔥 Dragon Master</span>
+                        <span style="font-size:0.78rem; font-weight:700; opacity:0.95;">7 Multi-HP Bosses • Hard!</span>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== SCREEN 2: DUNGEON BATTLE ARENA ==================== -->
+        <section id="gameScreen" class="storybook-card hidden">
+            <!-- Battle Stage -->
+            <div id="battleArena" class="battle-arena">
+                <div class="arena-top-bar">
+                    <span id="floorBadge" class="floor-badge">Floor 1 of 5 • Mossy Cavern</span>
+                    <div id="arenaStyleBar" class="arena-style-switcher" title="Switch Question Style">
+                        <button type="button" class="mini-style-btn active" data-style="visual">🖼️ Visual</button>
+                        <button type="button" class="mini-style-btn" data-style="word">📜 Story</button>
+                        <button type="button" class="mini-style-btn" data-style="numbers">🔢 Numbers</button>
+                    </div>
+                </div>
+
+                <div class="combatants-stage">
+                    <!-- Hero Side -->
+                    <div id="heroColumn" class="combatant-col">
+                        <div class="status-plate">
+                            <div class="status-name">
+                                <span id="heroNameLabel">Brave Knight</span>
+                                <span id="heroHeartsRow" class="hearts-row">❤️❤️❤️</span>
+                            </div>
+                            <div style="font-size:0.74rem; color:#93c5fd; font-weight:800;">Shield Hearts</div>
+                        </div>
+                        <div id="heroSpriteBox" class="sprite-wrap"></div>
+                    </div>
+
+                    <!-- Center VS -->
+                    <div class="vs-center">
+                        <span class="vs-badge">VS</span>
+                    </div>
+
+                    <!-- Monster Side -->
+                    <div id="monsterColumn" class="combatant-col">
+                        <div id="monsterStatusPlate" class="status-plate">
+                            <div class="status-name">
+                                <span id="monsterNameLabel">Slime Sprout</span>
+                                <span id="monsterHpText" style="color:#fda4af;">1/1 HP</span>
+                            </div>
+                            <div class="hp-track">
+                                <div id="monsterHpFill" class="hp-fill" style="width:100%;"></div>
+                            </div>
+                        </div>
+                        <div id="monsterSpriteBox" class="sprite-wrap"></div>
+                    </div>
+                </div>
+
+                <div id="monsterBubble" class="monster-speech">
+                    "Bloop! Solve my math riddle if you dare!"
+                </div>
+            </div>
+
+            <!-- Question Header & Action Tools -->
+            <div class="question-header">
+                <span id="topicBadge" class="topic-tag">✨ Magic Math Spell</span>
+                <div class="action-tools">
+                    <button id="readAloudBtn" type="button" class="tool-btn">🔊 Read</button>
+                    <button id="hintBtn" type="button" class="tool-btn">💡 Hint</button>
+                </div>
+            </div>
+
+            <!-- Problem Prompt & Visual Helper Area -->
+            <div class="prompt-box">
+                <p id="questionPromptText" class="story-text">Loading dungeon puzzle...</p>
+                <div id="equationBanner" class="equation-banner">2 + 3 = ?</div>
+                <div id="visualStage" class="visual-stage"></div>
+            </div>
+
+            <!-- 4 Multiple Choice Spell Buttons -->
+            <div id="answersGrid" class="answers-grid"></div>
+
+            <!-- Friendly Coach Message -->
+            <div id="guideSpeech" class="guide-banner">
+                Tap any gem or item to count out loud, then pick the matching spell!
+            </div>
+        </section>
+
+        <!-- ==================== SCREEN 3: DUNGEON VICTORY ==================== -->
+        <section id="victoryScreen" class="storybook-card victory-box hidden">
+            <h2 class="game-title" style="color:#047857;">🎉 Dungeon Conquered! 🎉</h2>
+            <p id="victorySubtitle" class="subtitle">
+                Amazing math magic! You defeated every dungeon monster and unlocked the Dragon's Treasure Chest!
+            </p>
+
+            <div class="victory-sticker-showcase">
+                <div id="unlockedStickerEmoji" style="font-size:4.2rem; line-height:1.1;">🐉</div>
+                <strong id="unlockedStickerName" style="font-size:1.3rem; color:#1e1b4b; margin-top:6px;">
+                    Ember Dragon Friend
+                </strong>
+                <span id="victoryBonusText" style="font-size:0.9rem; color:#92400e; font-weight:800; margin-top:4px;">
+                    +10 Bonus Gems Awarded!
+                </span>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px;">
+                <button id="nextQuestBtn" type="button" class="btn-quest btn-green" style="font-size:1.15rem; padding:13px 24px;">
+                    Play Another Quest ⚔️
+                </button>
+                <button id="victoryTrophyBtn" type="button" class="btn-quest btn-amber" style="font-size:1.1rem; padding:13px 20px;">
+                    Trophy Shelf 🏆
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== SCREEN 4: SHIELDS DEPLETED ==================== -->
+        <section id="defeatScreen" class="storybook-card victory-box hidden" style="display:none;">
+            <h2 class="game-title" style="color:#be123c;">🛡️ Shields Depleted!</h2>
+            <p id="defeatSubtitle" class="subtitle">
+                The dungeon monsters broke through your shields, but your gems are safe! Recharge your hearts and try again!
+            </p>
+
+            <div class="victory-sticker-showcase" style="border-color:#fb7185; background:linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%);">
+                <div style="font-size:3.8rem;">💖</div>
+                <strong style="font-size:1.25rem; color:#1e1b4b; margin-top:6px;">Hearts Ready to Recharge!</strong>
+                <span style="font-size:0.88rem; color:#881337; font-weight:700; margin-top:4px;">
+                    Every great hero practices and grows stronger!
+                </span>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px;">
+                <button id="retryQuestBtn" type="button" class="btn-quest btn-green" style="font-size:1.15rem; padding:13px 24px;">
+                    Try Dungeon Again ⚔️
+                </button>
+                <button id="defeatHomeBtn" type="button" class="btn-quest btn-amber" style="font-size:1.1rem; padding:13px 20px;">
+                    Dungeon Entrance 🏰
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== MODAL: TROPHY & STICKER SHELF ==================== -->
+        <div id="trophyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+            <div class="modal-card">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <h3 style="margin:0; font-size:1.45rem; font-weight:900; color:#312e81;">
+                        🏆 Hero's Trophy &amp; Sticker Shelf
+                    </h3>
+                    <button id="closeTrophyBtn" type="button" class="hud-chip" style="background:#ef4444; border-color:#b91c1c;">
+                        ✖ Close
+                    </button>
+                </div>
+                <p style="margin:8px 0 0; font-size:0.92rem; font-weight:700; color:#4b5563;">
+                    Complete dungeon runs to collect all 10 magical stickers!
+                </p>
+                <div id="stickerGrid" class="sticker-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // ==================== SAFE STORAGE & AUDIO ====================
+            const STORAGE_KEY = 'dungeon_math_quest_save_v1';
+
+            function loadSaveData() {
+                try {
+                    const raw = window.localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        return {
+                            gems: typeof parsed.gems === 'number' ? parsed.gems : 0,
+                            unlockedStickers: Array.isArray(parsed.unlockedStickers) ? parsed.unlockedStickers : []
+                        };
+                    }
+                } catch (e) {
+                    // Fallback in sandboxed environments
+                }
+                return { gems: 0, unlockedStickers: [] };
+            }
+
+            function persistSaveData() {
+                try {
+                    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                        gems: state.gems,
+                        unlockedStickers: state.unlockedStickers
+                    }));
+                } catch (e) {
+                    // Ignore storage errors in restricted iframes
+                }
+            }
+
+            let audioCtx = null;
+
+            function playSound(type) {
+                if (!state.soundOn) return;
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!audioCtx) {
+                        audioCtx = new AudioContextClass();
+                    }
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    if (type === 'click') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(520, now);
+                        osc.frequency.exponentialRampToValueAtTime(680, now + 0.08);
+                        gain.gain.setValueAtTime(0.11, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                        osc.start(now);
+                        osc.stop(now + 0.09);
+                    } else if (type === 'pop') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(440 + (state.tapCounter % 8) * 55, now);
+                        gain.gain.setValueAtTime(0.12, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                        osc.start(now);
+                        osc.stop(now + 0.1);
+                    } else if (type === 'hit') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(523.25, now);
+                        osc.frequency.setValueAtTime(659.25, now + 0.09);
+                        osc.frequency.setValueAtTime(783.99, now + 0.18);
+                        gain.gain.setValueAtTime(0.16, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+                        osc.start(now);
+                        osc.stop(now + 0.36);
+                    } else if (type === 'shield') {
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(240, now);
+                        osc.frequency.linearRampToValueAtTime(150, now + 0.24);
+                        gain.gain.setValueAtTime(0.12, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                        osc.start(now);
+                        osc.stop(now + 0.25);
+                    } else if (type === 'victory') {
+                        const notes = [523.25, 659.25, 783.99, 1046.5];
+                        notes.forEach(function (freq, idx) {
+                            const o = audioCtx.createOscillator();
+                            const g = audioCtx.createGain();
+                            o.type = 'triangle';
+                            o.connect(g);
+                            g.connect(audioCtx.destination);
+                            o.frequency.setValueAtTime(freq, now + idx * 0.11);
+                            g.gain.setValueAtTime(0.15, now + idx * 0.11);
+                            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.28);
+                            o.start(now + idx * 0.11);
+                            o.stop(now + idx * 0.11 + 0.28);
+                        });
+                    }
+                } catch (e) {
+                    // Fail silently if audio blocked
+                }
+            }
+
+            // ==================== HEROES, MONSTERS & STICKERS ====================
+            const HERO_CLASSES = {
+                knight: {
+                    name: 'Brave Knight',
+                    spellEmoji: '⚔️',
+                    spellName: 'Sword Slash',
+                    svg: '<svg viewBox="0 0 120 120" width="106" height="106"><circle cx="60" cy="64" r="34" fill="#94a3b8" stroke="#1e293b" stroke-width="4"/><path d="M32 50 Q60 16 88 50 Z" fill="#3b82f6" stroke="#1e3a8a" stroke-width="4"/><rect x="40" y="52" width="40" height="16" rx="8" fill="#1e293b"/><circle cx="51" cy="60" r="4" fill="#fde047"/><circle cx="69" cy="60" r="4" fill="#fde047"/><path d="M56 18 L60 6 L64 18 Z" fill="#ef4444"/><rect x="92" y="34" width="8" height="48" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="3"/><rect x="84" y="66" width="24" height="7" rx="3" fill="#f59e0b"/></svg>'
+                },
+                wizard: {
+                    name: 'Star Wizard',
+                    spellEmoji: '⚡',
+                    spellName: 'Lightning Spell',
+                    svg: '<svg viewBox="0 0 120 120" width="106" height="106"><circle cx="60" cy="70" r="30" fill="#fde68a" stroke="#78350f" stroke-width="4"/><polygon points="60,10 26,54 94,54" fill="#7c3aed" stroke="#3b0764" stroke-width="4"/><ellipse cx="60" cy="54" rx="42" ry="9" fill="#6d28d9" stroke="#3b0764" stroke-width="3"/><circle cx="50" cy="68" r="4" fill="#1e1b4b"/><circle cx="70" cy="68" r="4" fill="#1e1b4b"/><path d="M52 80 Q60 88 68 80" fill="none" stroke="#1e1b4b" stroke-width="3.5" stroke-linecap="round"/><text x="53" y="39" font-size="16" fill="#fde047">★</text></svg>'
+                },
+                ranger: {
+                    name: 'Forest Ranger',
+                    spellEmoji: '🌟',
+                    spellName: 'Starlight Arrow',
+                    svg: '<svg viewBox="0 0 120 120" width="106" height="106"><circle cx="60" cy="68" r="30" fill="#fed7aa" stroke="#7c2d12" stroke-width="4"/><path d="M28 62 Q60 14 92 62 Q60 46 28 62 Z" fill="#10b981" stroke="#065f46" stroke-width="4"/><circle cx="50" cy="66" r="4" fill="#1e293b"/><circle cx="70" cy="66" r="4" fill="#1e293b"/><path d="M53 78 Q60 85 67 78" fill="none" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/><path d="M94 28 Q112 60 94 92" fill="none" stroke="#b45309" stroke-width="5" stroke-linecap="round"/></svg>'
+                }
+            };
+
+            const STANDARD_ROSTER = [
+                {
+                    name: 'Slime Sprout',
+                    floorTitle: 'Floor 1 of 5 • Mossy Cavern',
+                    hp: 1,
+                    taunt: '"Bloop! Can you solve my squishy math puzzle?"',
+                    svg: '<svg viewBox="0 0 120 120" width="106" height="106"><path d="M22 92 Q20 42 60 38 Q100 42 98 92 Q60 102 22 92 Z" fill="#34d399" stroke="#065f46" stroke-width="4"/><circle cx="46" cy="66" r="6" fill="#064e3b"/><circle cx="74" cy="66" r="6" fill="#064e3b"/><circle cx="48" cy="64" r="2" fill="#ffffff"/><circle cx="76" cy="64" r="2" fill="#ffffff"/><path d="M52 78 Q60 85 68 78" fill="none" stroke="#064e3b" stroke-width="3.5" stroke-linecap="round"/></svg>'
+                },
+                {
+                    name: 'Goblin Scamp',
+                    floorTitle: 'Floor 2 of 5 • Lantern Tunnel',
+                    hp: 1,
+                    taunt: '"Hehehe! My shiny gold coins will trick you!"',
+                    svg: '<svg viewBox="0 0 120 120" width="106" height="106"><polygon points="16,52 38,44 34,68" fill="#84cc16" stroke="#365314" stroke-width="4"/><polygon points="104,52 82,44 86,68" fill="#84cc16" stroke="#365314" stroke-width="4"/><circle cx="60" cy="64" r="32" fill="#a3e635" stroke="#365314" stroke-width="4"/><circle cx="48" cy="58" r="5" fill="#fef08a" stroke="#365314" stroke-width="2"/><circle cx="72" cy="58" r="5" fill="#fef08a" stroke="#365314" stroke-width="2"/><path d="M46 76 Q60 86 74 76" fill="none" stroke="#365314" stroke-width="4" stroke-linecap="round"/></svg>'
+                },
+                {
+                    name: 'Flutter Batling',
+                    floorTitle: 'Floor 3 of 5 • Crystal Bridge',
+                    hp: 1,
+                    taunt: '"Squeak-squeak! Count fast before I flap away!"',
+                    svg: '<svg viewBox="0 0 120 120" width="106" height="106"><path d="M32 62 Q8 34 14 74 Q26 68 34 76 Z" fill="#8b5cf6" stroke="#3b0764" stroke-width="3.5"/><path d="M88 62 Q112 34 106 74 Q94 68 86 76 Z" fill="#8b5cf6" stroke="#3b0764" stroke-width="3.5"/><circle cx="60" cy="66" r="26" fill="#6d28d9" stroke="#2e1065" stroke-width="4"/><polygon points="42,46 48,26 56,44" fill="#6d28d9" stroke="#2e1065" stroke-width="3"/><polygon points="78,46 72,26 64,44" fill="#6d28d9" stroke="#2e1065" stroke-width="3"/><circle cx="51" cy="62" r="4.5" fill="#fde047"/><circle cx="69" cy="62" r="4.5" fill="#fde047"/></svg>'
+                },
+                {
+                    name: 'Pebble Golem Jr.',
+                    floorTitle: 'Floor 4 of 5 • Rune Chamber',
+                    hp: 1,
+                    taunt: '"RUMBLE! My stone runes are super heavy!"',
+                    svg: '<svg viewBox="0 0 120 120" width="106" height="106"><rect x="28" y="34" width="64" height="58" rx="16" fill="#94a3b8" stroke="#334155" stroke-width="4"/><circle cx="47" cy="58" r="5" fill="#38bdf8"/><circle cx="73" cy="58" r="5" fill="#38bdf8"/><rect x="44" y="74" width="32" height="7" rx="3" fill="#334155"/><polygon points="52,34 60,20 68,34" fill="#38bdf8" stroke="#0369a1" stroke-width="3"/></svg>'
+                },
+                {
+                    name: '👑 Ember Dragon',
+                    floorTitle: 'Floor 5 of 5 • Treasure Vault BOSS',
+                    hp: 2,
+                    taunt: '"ROAAR! Solve 2 spells to claim my treasure chest!"',
+                    svg: '<svg viewBox="0 0 120 120" width="108" height="108"><polygon points="36,42 26,18 48,34" fill="#f59e0b" stroke="#78350f" stroke-width="3"/><polygon points="84,42 94,18 72,34" fill="#f59e0b" stroke="#78350f" stroke-width="3"/><circle cx="60" cy="64" r="34" fill="#ef4444" stroke="#7f1d1d" stroke-width="4"/><circle cx="47" cy="56" r="5.5" fill="#fef08a"/><circle cx="73" cy="56" r="5.5" fill="#fef08a"/><ellipse cx="60" cy="74" rx="18" ry="11" fill="#fca5a5" stroke="#7f1d1d" stroke-width="3"/><circle cx="53" cy="73" r="2.5" fill="#7f1d1d"/><circle cx="67" cy="73" r="2.5" fill="#7f1d1d"/></svg>'
+                }
+            ];
+
+            const MASTER_ROSTER = [
+                {
+                    name: 'Iron Kobold',
+                    floorTitle: 'Floor 1 of 7 • Iron Gate',
+                    hp: 2,
+                    taunt: '"Clang! Dragon Master mode starts now!"',
+                    svg: STANDARD_ROSTER[1].svg
+                },
+                {
+                    name: 'Shadow Stalker',
+                    floorTitle: 'Floor 2 of 7 • Midnight Hollow',
+                    hp: 2,
+                    taunt: '"Screech! Think sharp in the shadows!"',
+                    svg: STANDARD_ROSTER[2].svg
+                },
+                {
+                    name: 'Crystal Basilisk',
+                    floorTitle: 'Floor 3 of 7 • Prism Cavern',
+                    hp: 2,
+                    taunt: '"Hiss! My crystal patterns are tricky!"',
+                    svg: STANDARD_ROSTER[0].svg
+                },
+                {
+                    name: 'Storm Djinn',
+                    floorTitle: 'Floor 4 of 7 • Thunder Spire',
+                    hp: 3,
+                    taunt: '"Whoosh! Three spells to break my storm shield!"',
+                    svg: STANDARD_ROSTER[2].svg
+                },
+                {
+                    name: 'Obsidian Titan',
+                    floorTitle: 'Floor 5 of 7 • Lava Foundry',
+                    hp: 3,
+                    taunt: '"CRUNCH! Big numbers cannot stop me!"',
+                    svg: STANDARD_ROSTER[3].svg
+                },
+                {
+                    name: 'Frost Wyvern',
+                    floorTitle: 'Floor 6 of 7 • Glacier Bridge',
+                    hp: 3,
+                    taunt: '"Brrr! Solve fast before you freeze!"',
+                    svg: STANDARD_ROSTER[4].svg
+                },
+                {
+                    name: '👑 Abyssal Dread Dragon',
+                    floorTitle: 'Floor 7 of 7 • FINAL BOSS',
+                    hp: 4,
+                    taunt: '"MEGA ROAR! Four mighty spells to defeat me!"',
+                    svg: STANDARD_ROSTER[4].svg
+                }
+            ];
+
+            const STICKERS = [
+                { id: 'slime_pal', emoji: '🟢', name: 'Slime Buddy' },
+                { id: 'goblin_coin', emoji: '🪙', name: 'Goblin Gold' },
+                { id: 'star_wand', emoji: '🪄', name: 'Starlight Wand' },
+                { id: 'dragon_egg', emoji: '🥚', name: 'Ruby Dragon Egg' },
+                { id: 'wizard_owl', emoji: '🦉', name: 'Archmage Owl' },
+                { id: 'unicorn_horn', emoji: '🦄', name: 'Crystal Unicorn' },
+                { id: 'phoenix_feather', emoji: '🔥', name: 'Phoenix Feather' },
+                { id: 'treasure_crown', emoji: '👑', name: 'Dungeon Crown' },
+                { id: 'dread_slayer', emoji: '🐲', name: 'Dread Slayer' },
+                { id: 'flame_crown', emoji: '🌋', name: 'Flame Sovereign' }
+            ];
+
+            // ==================== APPLICATION STATE ====================
+            const saved = loadSaveData();
+            const state = {
+                heroClass: 'knight',
+                questionStyle: 'visual', // 'visual' | 'word' | 'numbers'
+                topicFilter: 'all',      // 'all' | 'arithmetic' | 'multiply' | 'patterns' | 'algebra'
+                difficulty: 'apprentice', // 'apprentice' | 'wizard' | 'grand' | 'master'
+                floorIndex: 0,
+                monsterHp: 1,
+                monsterMaxHp: 1,
+                heroHearts: 3,
+                gems: saved.gems,
+                unlockedStickers: saved.unlockedStickers,
+                currentProblem: null,
+                isTransitioning: false,
+                soundOn: true,
+                tapCounter: 0,
+                hintUsed: false
+            };
+
+            // ==================== HELPERS ====================
+            function randInt(min, max) {
+                return Math.floor(Math.random() * (max - min + 1)) + min;
+            }
+
+            function pickRandom(arr) {
+                return arr[Math.floor(Math.random() * arr.length)];
+            }
+
+            function shuffleArray(arr) {
+                const copy = arr.slice();
+                for (let i = copy.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    const temp = copy[i];
+                    copy[i] = copy[j];
+                    copy[j] = temp;
+                }
+                return copy;
+            }
+
+            function getActiveRoster() {
+                return state.difficulty === 'master' ? MASTER_ROSTER : STANDARD_ROSTER;
+            }
+
+            function buildChoices(answer, minVal) {
+                const floorVal = typeof minVal === 'number' ? minVal : 0;
+                const set = new Set([answer]);
+                const offsets = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 10];
+                let guard = 0;
+                while (set.size < 4 && guard < 80) {
+                    guard++;
+                    const delta = pickRandom(offsets);
+                    const candidate = answer + delta;
+                    if (candidate >= floorVal && candidate !== answer) {
+                        set.add(candidate);
+                    }
+                }
+                let fallback = floorVal + 1;
+                while (set.size < 4) {
+                    if (!set.has(fallback)) set.add(fallback);
+                    fallback++;
+                }
+                return shuffleArray(Array.from(set));
+            }
+
+            // ==================== MATH PROBLEM GENERATOR ====================
+            const ITEM_THEMES = [
+                { emoji: '💎', singular: 'ruby gem', plural: 'ruby gems' },
+                { emoji: '🍎', singular: 'magic apple', plural: 'magic apples' },
+                { emoji: '🧪', singular: 'healing potion', plural: 'healing potions' },
+                { emoji: '⭐', singular: 'star crystal', plural: 'star crystals' },
+                { emoji: '🪙', singular: 'gold coin', plural: 'gold coins' }
+            ];
+
+            function generateProblem() {
+                const diff = state.difficulty;
+                const topics = state.topicFilter === 'all'
+                    ? ['arithmetic', 'multiply', 'patterns', 'algebra']
+                    : [state.topicFilter];
+                const chosenTopic = pickRandom(topics);
+                const theme = pickRandom(ITEM_THEMES);
+
+                if (chosenTopic === 'arithmetic') {
+                    return generateArithmeticProblem(diff, theme);
+                }
+                if (chosenTopic === 'multiply') {
+                    return generateMultiplyProblem(diff, theme);
+                }
+                if (chosenTopic === 'patterns') {
+                    return generatePatternProblem(diff);
+                }
+                return generateAlgebraProblem(diff, theme);
+            }
+
+            function generateArithmeticProblem(diff, theme) {
+                const isSub = Math.random() < 0.45;
+                let a, b, answer, story, equation, hintText;
+
+                if (diff === 'apprentice') {
+                    if (!isSub) {
+                        a = randInt(1, 5);
+                        b = randInt(1, 5);
+                        answer = a + b;
+                        equation = a + ' + ' + b + ' = ?';
+                        story = 'You found ' + a + ' ' + theme.plural + ' in a chest and ' + b + ' more by a torch. How many ' + theme.plural + ' do you have in all?';
+                        hintText = 'Count all ' + a + ' + ' + b + ' ' + theme.plural + ' together!';
+                    } else {
+                        a = randInt(4, 10);
+                        b = randInt(1, a - 1);
+                        answer = a - b;
+                        equation = a + ' − ' + b + ' = ?';
+                        story = 'You had ' + a + ' ' + theme.plural + ', and a friendly dragon ate ' + b + ' of them! How many ' + theme.plural + ' are left?';
+                        hintText = 'Start with ' + a + ' and take away ' + b + ' crossed-out items!';
+                    }
+                } else if (diff === 'wizard') {
+                    if (!isSub) {
+                        a = randInt(4, 11);
+                        b = randInt(3, 9);
+                        answer = a + b;
+                        equation = a + ' + ' + b + ' = ?';
+                        story = 'Your wizard pack holds ' + a + ' ' + theme.plural + '. You win ' + b + ' more in battle! How many ' + theme.plural + ' now?';
+                        hintText = 'Start at ' + a + ' and count up ' + b + ' more!';
+                    } else {
+                        a = randInt(10, 18);
+                        b = randInt(3, 9);
+                        answer = a - b;
+                        equation = a + ' − ' + b + ' = ?';
+                        story = 'There were ' + a + ' ' + theme.plural + ' on the altar. You used ' + b + ' to cast a shield spell. How many remain?';
+                        hintText = 'Count the uncrossed ' + theme.plural + ' left out of ' + a + '!';
+                    }
+                } else if (diff === 'grand') {
+                    if (!isSub) {
+                        a = randInt(10, 18);
+                        b = randInt(6, 12);
+                        answer = a + b;
+                        equation = a + ' + ' + b + ' = ?';
+                        story = 'A treasure cart carries ' + a + ' ' + theme.plural + ' and another carries ' + b + '. How many ' + theme.plural + ' together?';
+                        hintText = 'Add the tens bars (10) and single gems together!';
+                    } else {
+                        a = randInt(16, 28);
+                        b = randInt(5, 13);
+                        answer = a - b;
+                        equation = a + ' − ' + b + ' = ?';
+                        story = 'The goblin horde had ' + a + ' ' + theme.plural + ', and you rescued ' + b + ' of them! How many does the goblin still have?';
+                        hintText = 'Subtract ' + b + ' from ' + a + '!';
+                    }
+                } else {
+                    // master
+                    if (!isSub) {
+                        a = randInt(18, 34);
+                        b = randInt(12, 24);
+                        answer = a + b;
+                        equation = a + ' + ' + b + ' = ?';
+                        story = 'Two royal vaults hold ' + a + ' ' + theme.plural + ' and ' + b + ' ' + theme.plural + '. What is the grand total?';
+                        hintText = 'Add the tens first, then add the ones!';
+                    } else {
+                        a = randInt(28, 48);
+                        b = randInt(11, 24);
+                        answer = a - b;
+                        equation = a + ' − ' + b + ' = ?';
+                        story = 'The Dread Dragon guarded ' + a + ' ' + theme.plural + '. Your spell blasted away ' + b + '! How many are left?';
+                        hintText = 'Take away ' + b + ' from ' + a + '!';
+                    }
+                }
+
+                return {
+                    topic: 'arithmetic',
+                    topicLabel: isSub ? '➖ Subtraction Spell' : '➕ Addition Spell',
+                    mode: isSub ? 'sub' : 'add',
+                    a: a,
+                    b: b,
+                    answer: answer,
+                    theme: theme,
+                    story: story,
+                    equation: equation,
+                    hintText: hintText,
+                    choices: buildChoices(answer, 0)
+                };
+            }
+
+            function generateMultiplyProblem(diff, theme) {
+                let groups, perGroup;
+                if (diff === 'apprentice') {
+                    groups = randInt(2, 3);
+                    perGroup = randInt(2, 3);
+                } else if (diff === 'wizard') {
+                    groups = randInt(2, 4);
+                    perGroup = randInt(2, 5);
+                } else if (diff === 'grand') {
+                    groups = randInt(3, 5);
+                    perGroup = randInt(3, 6);
+                } else {
+                    groups = randInt(4, 7);
+                    perGroup = randInt(4, 8);
+                }
+
+                const answer = groups * perGroup;
+                return {
+                    topic: 'multiply',
+                    topicLabel: '🥚 Equal Groups (×)',
+                    groups: groups,
+                    perGroup: perGroup,
+                    answer: answer,
+                    theme: theme,
+                    story: 'There are ' + groups + ' dragon nests, and each nest holds ' + perGroup + ' ' + theme.plural + '. How many ' + theme.plural + ' are there in all?',
+                    equation: groups + ' × ' + perGroup + ' = ?',
+                    hintText: 'Count ' + groups + ' groups of ' + perGroup + ' (' + Array(groups).fill(perGroup).join(' + ') + ')!',
+                    choices: buildChoices(answer, 1)
+                };
+            }
+
+            function generatePatternProblem(diff) {
+                let start, step, seq, missingIdx, answer, ruleHint;
+
+                if (diff === 'apprentice') {
+                    step = pickRandom([1, 2]);
+                    start = randInt(1, 5);
+                    seq = [start, start + step, start + step * 2, start + step * 3];
+                    missingIdx = 3;
+                    answer = seq[3];
+                    ruleHint = 'Each rune stone jumps up by +' + step + '!';
+                } else if (diff === 'wizard') {
+                    step = pickRandom([2, 5, 10, -1]);
+                    start = step === -1 ? randInt(7, 12) : randInt(2, 10);
+                    seq = [start, start + step, start + step * 2, start + step * 3];
+                    missingIdx = 3;
+                    answer = seq[3];
+                    ruleHint = step > 0 ? 'Each stone adds +' + step + '!' : 'Each stone counts down by 1!';
+                } else if (diff === 'grand') {
+                    step = pickRandom([3, 4, 5, -2]);
+                    start = step < 0 ? randInt(12, 20) : randInt(3, 12);
+                    seq = [start, start + step, start + step * 2, start + step * 3];
+                    missingIdx = pickRandom([2, 3]);
+                    answer = seq[missingIdx];
+                    ruleHint = step > 0 ? 'Look at the jump between stones: +' + step + '!' : 'Each stone goes down by ' + Math.abs(step) + '!';
+                } else {
+                    if (Math.random() < 0.35) {
+                        // Doubling sequence
+                        start = pickRandom([2, 3]);
+                        seq = [start, start * 2, start * 4, start * 8];
+                        missingIdx = 3;
+                        answer = seq[3];
+                        ruleHint = 'Each rune stone DOUBLES (× 2) the stone before it!';
+                    } else {
+                        step = pickRandom([4, 6, 15, -3]);
+                        start = step < 0 ? randInt(18, 30) : randInt(5, 15);
+                        seq = [start, start + step, start + step * 2, start + step * 3];
+                        missingIdx = pickRandom([1, 2, 3]);
+                        answer = seq[missingIdx];
+                        ruleHint = step > 0 ? 'Every step adds +' + step + '!' : 'Every step subtracts ' + Math.abs(step) + '!';
+                    }
+                }
+
+                const displayParts = seq.map(function (n, idx) {
+                    return idx === missingIdx ? '?' : String(n);
+                });
+
+                return {
+                    topic: 'patterns',
+                    topicLabel: '🪨 Rune Pattern Spell',
+                    seq: seq,
+                    missingIdx: missingIdx,
+                    answer: answer,
+                    story: 'Magic rune stones glow in a secret pattern: ' + displayParts.join(', ') + '. Which number belongs on the glowing ? stone?',
+                    equation: displayParts.join('  ➔  '),
+                    hintText: ruleHint,
+                    choices: buildChoices(answer, 0)
+                };
+            }
+
+            function generateAlgebraProblem(diff, theme) {
+                let known, total, answer, equation, story, hintText, subType;
+
+                if (diff === 'apprentice') {
+                    known = randInt(1, 5);
+                    answer = randInt(1, 5);
+                    total = known + answer;
+                    subType = 'addRight';
+                    equation = known + ' + 🔮 = ' + total;
+                    story = 'You put ' + known + ' ' + theme.plural + ' and a Mystery Rune 🔮 on the magic scale to make ' + total + '. What number is hiding inside 🔮?';
+                    hintText = 'Count how many more ' + theme.plural + ' turn ' + known + ' into ' + total + '!';
+                } else if (diff === 'wizard') {
+                    if (Math.random() < 0.5) {
+                        known = randInt(3, 9);
+                        answer = randInt(2, 8);
+                        total = known + answer;
+                        subType = 'addLeft';
+                        equation = '🔮 + ' + known + ' = ' + total;
+                        story = 'A Mystery Rune 🔮 plus ' + known + ' ' + theme.plural + ' equals ' + total + ' in all. What number is 🔮?';
+                        hintText = 'Think: what number + ' + known + ' makes ' + total + '?';
+                    } else {
+                        total = randInt(7, 14);
+                        answer = randInt(2, 6);
+                        known = total - answer;
+                        subType = 'minusUnknown';
+                        equation = total + ' − 🔮 = ' + known;
+                        story = 'You started with ' + total + ' ' + theme.plural + ', spent 🔮 of them, and have ' + known + ' left. How many did you spend?';
+                        hintText = 'Find the difference between ' + total + ' and ' + known + '!';
+                    }
+                } else if (diff === 'grand') {
+                    known = randInt(6, 14);
+                    answer = randInt(5, 12);
+                    total = known + answer;
+                    subType = 'addRight';
+                    equation = known + ' + 🔮 = ' + total;
+                    story = 'To unlock the portal, ' + known + ' + 🔮 must balance ' + total + '. What is the value of 🔮?';
+                    hintText = 'Subtract ' + known + ' from ' + total + ' to reveal 🔮!';
+                } else {
+                    // Master: multiplicative unknown or 2-step
+                    if (Math.random() < 0.5) {
+                        known = randInt(3, 6);
+                        answer = randInt(3, 8);
+                        total = known * answer;
+                        subType = 'multUnknown';
+                        equation = known + ' × 🔮 = ' + total;
+                        story = 'Each of the ' + known + ' chests holds 🔮 ' + theme.plural + ', making ' + total + ' altogether! How many are in each chest?';
+                        hintText = 'Think: ' + known + ' groups of what number equals ' + total + '?';
+                    } else {
+                        answer = randInt(2, 7);
+                        const bonus = randInt(1, 5);
+                        total = 2 * answer + bonus;
+                        subType = 'twoStep';
+                        equation = '2 × 🔮 + ' + bonus + ' = ' + total;
+                        story = 'Two Mystery Runes (2 × 🔮) plus ' + bonus + ' extra gems equal ' + total + '. What number is one 🔮?';
+                        hintText = 'First take away ' + bonus + ' from ' + total + ' (leaving ' + (total - bonus) + '), then split in half!';
+                    }
+                }
+
+                return {
+                    topic: 'algebra',
+                    topicLabel: '🔮 Mystery Rune Algebra',
+                    subType: subType,
+                    known: known,
+                    total: total,
+                    answer: answer,
+                    theme: theme,
+                    story: story,
+                    equation: equation,
+                    hintText: hintText,
+                    choices: buildChoices(answer, 1)
+                };
+            }
+
+            // ==================== VISUAL HELPER RENDERER ====================
+            function createTappableToken(emoji, isCrossed) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'count-token' + (isCrossed ? ' crossed' : '');
+                btn.textContent = emoji;
+                btn.setAttribute('aria-label', 'Count item');
+
+                if (!isCrossed) {
+                    btn.addEventListener('click', function () {
+                        playSound('pop');
+                        const existingBadge = btn.querySelector('.token-badge');
+                        if (existingBadge) {
+                            btn.classList.remove('counted');
+                            btn.removeChild(existingBadge);
+                        } else {
+                            state.tapCounter++;
+                            btn.classList.add('counted');
+                            const badge = document.createElement('span');
+                            badge.className = 'token-badge';
+                            badge.textContent = String(state.tapCounter);
+                            btn.appendChild(badge);
+                        }
+                    });
+                }
+                return btn;
+            }
+
+            function renderItemCollection(container, count, emoji, crossedCount) {
+                if (count <= 16) {
+                    for (let i = 0; i < count; i++) {
+                        const isCrossed = typeof crossedCount === 'number' && i >= (count - crossedCount);
+                        container.appendChild(createTappableToken(emoji, isCrossed));
+                    }
+                } else {
+                    // Use tens bars + single tokens for larger numbers
+                    const tens = Math.floor(count / 10);
+                    const ones = count % 10;
+                    for (let t = 0; t < tens; t++) {
+                        const bar = document.createElement('div');
+                        bar.className = 'count-token tens-bar';
+                        bar.textContent = '10 ' + emoji;
+                        container.appendChild(bar);
+                    }
+                    for (let o = 0; o < ones; o++) {
+                        container.appendChild(createTappableToken(emoji, false));
+                    }
+                }
+            }
+
+            function renderVisualStage(p) {
+                const stage = document.getElementById('visualStage');
+                if (!stage) return;
+                stage.innerHTML = '';
+
+                const shouldShowVisual = state.questionStyle === 'visual' || state.hintUsed;
+                if (!shouldShowVisual) {
+                    stage.classList.add('hidden');
+                    return;
+                }
+                stage.classList.remove('hidden');
+
+                if (p.topic === 'arithmetic') {
+                    if (p.mode === 'add') {
+                        const g1 = document.createElement('div');
+                        g1.className = 'group-cluster';
+                        const l1 = document.createElement('span');
+                        l1.className = 'cluster-label';
+                        l1.textContent = 'Group A (' + p.a + ')';
+                        const r1 = document.createElement('div');
+                        r1.className = 'items-row';
+                        renderItemCollection(r1, p.a, p.theme.emoji, 0);
+                        g1.appendChild(l1);
+                        g1.appendChild(r1);
+
+                        const plus = document.createElement('span');
+                        plus.className = 'operator-sign';
+                        plus.textContent = '+';
+
+                        const g2 = document.createElement('div');
+                        g2.className = 'group-cluster';
+                        const l2 = document.createElement('span');
+                        l2.className = 'cluster-label';
+                        l2.textContent = 'Group B (' + p.b + ')';
+                        const r2 = document.createElement('div');
+                        r2.className = 'items-row';
+                        renderItemCollection(r2, p.b, p.theme.emoji, 0);
+                        g2.appendChild(l2);
+                        g2.appendChild(r2);
+
+                        stage.appendChild(g1);
+                        stage.appendChild(plus);
+                        stage.appendChild(g2);
+                    } else {
+                        const g = document.createElement('div');
+                        g.className = 'group-cluster';
+                        const lbl = document.createElement('span');
+                        lbl.className = 'cluster-label';
+                        lbl.textContent = 'Started with ' + p.a + ' • Take away ' + p.b;
+                        const row = document.createElement('div');
+                        row.className = 'items-row';
+                        row.style.maxWidth = '380px';
+                        renderItemCollection(row, p.a, p.theme.emoji, p.b);
+                        g.appendChild(lbl);
+                        g.appendChild(row);
+                        stage.appendChild(g);
+                    }
+                } else if (p.topic === 'multiply') {
+                    for (let gIdx = 0; gIdx < p.groups; gIdx++) {
+                        const nest = document.createElement('div');
+                        nest.className = 'group-cluster';
+                        const lbl = document.createElement('span');
+                        lbl.className = 'cluster-label';
+                        lbl.textContent = 'Nest ' + (gIdx + 1) + ' (' + p.perGroup + ')';
+                        const row = document.createElement('div');
+                        row.className = 'items-row';
+                        renderItemCollection(row, p.perGroup, p.theme.emoji, 0);
+                        nest.appendChild(lbl);
+                        nest.appendChild(row);
+                        stage.appendChild(nest);
+                    }
+                } else if (p.topic === 'patterns') {
+                    p.seq.forEach(function (val, idx) {
+                        const stone = document.createElement('div');
+                        const isMissing = idx === p.missingIdx;
+                        stone.className = 'rune-stone' + (isMissing ? ' mystery-stone' : '');
+
+                        const numSpan = document.createElement('span');
+                        numSpan.className = 'rune-num';
+                        numSpan.textContent = isMissing ? '?' : String(val);
+                        stone.appendChild(numSpan);
+
+                        if (!isMissing && val > 0 && val <= 15) {
+                            const pips = document.createElement('div');
+                            pips.className = 'rune-pips';
+                            for (let d = 0; d < val; d++) {
+                                const dot = document.createElement('span');
+                                dot.className = 'pip-dot';
+                                pips.appendChild(dot);
+                            }
+                            stone.appendChild(pips);
+                        }
+
+                        stage.appendChild(stone);
+                        if (idx < p.seq.length - 1) {
+                            const arrow = document.createElement('span');
+                            arrow.className = 'operator-sign';
+                            arrow.style.fontSize = '1.35rem';
+                            arrow.textContent = '➔';
+                            stage.appendChild(arrow);
+                        }
+                    });
+                } else if (p.topic === 'algebra') {
+                    const leftPan = document.createElement('div');
+                    leftPan.className = 'balance-pan';
+                    const leftTitle = document.createElement('span');
+                    leftTitle.className = 'cluster-label';
+                    leftTitle.textContent = 'Left Scale Side';
+                    const leftItems = document.createElement('div');
+                    leftItems.className = 'items-row';
+
+                    if (p.subType === 'multUnknown') {
+                        for (let c = 0; c < p.known; c++) {
+                            const slot = document.createElement('span');
+                            slot.className = 'mystery-slot';
+                            slot.textContent = '🔮';
+                            leftItems.appendChild(slot);
+                        }
+                    } else if (p.subType === 'twoStep') {
+                        for (let c = 0; c < 2; c++) {
+                            const slot = document.createElement('span');
+                            slot.className = 'mystery-slot';
+                            slot.textContent = '🔮';
+                            leftItems.appendChild(slot);
+                        }
+                        const extraCount = p.total - 2 * p.answer;
+                        renderItemCollection(leftItems, extraCount, p.theme.emoji, 0);
+                    } else if (p.subType === 'minusUnknown') {
+                        renderItemCollection(leftItems, Math.min(p.total, 14), p.theme.emoji, 0);
+                    } else {
+                        renderItemCollection(leftItems, Math.min(p.known, 12), p.theme.emoji, 0);
+                        const slot = document.createElement('span');
+                        slot.className = 'mystery-slot';
+                        slot.textContent = '🔮';
+                        leftItems.appendChild(slot);
+                    }
+
+                    leftPan.appendChild(leftTitle);
+                    leftPan.appendChild(leftItems);
+
+                    const eqSign = document.createElement('span');
+                    eqSign.className = 'operator-sign';
+                    eqSign.textContent = '=';
+
+                    const rightPan = document.createElement('div');
+                    rightPan.className = 'balance-pan';
+                    const rightTitle = document.createElement('span');
+                    rightTitle.className = 'cluster-label';
+                    rightTitle.textContent = 'Target: ' + (p.subType === 'minusUnknown' ? p.known : p.total);
+                    const rightItems = document.createElement('div');
+                    rightItems.className = 'items-row';
+                    const targetVal = p.subType === 'minusUnknown' ? p.known : p.total;
+                    renderItemCollection(rightItems, targetVal, p.theme.emoji, 0);
+                    rightPan.appendChild(rightTitle);
+                    rightPan.appendChild(rightItems);
+
+                    stage.appendChild(leftPan);
+                    stage.appendChild(eqSign);
+                    stage.appendChild(rightPan);
+                }
+            }
+
+            // ==================== RENDER PROBLEM & ANSWERS ====================
+            function renderProblemBoard() {
+                const p = state.currentProblem;
+                if (!p) return;
+
+                state.tapCounter = 0;
+                state.hintUsed = false;
+
+                const topicBadge = document.getElementById('topicBadge');
+                const promptText = document.getElementById('questionPromptText');
+                const eqBanner = document.getElementById('equationBanner');
+                const answersGrid = document.getElementById('answersGrid');
+                const guideSpeech = document.getElementById('guideSpeech');
+
+                if (topicBadge) topicBadge.textContent = p.topicLabel;
+
+                if (state.questionStyle === 'numbers') {
+                    if (promptText) {
+                        promptText.classList.add('hidden');
+                    }
+                    if (eqBanner) {
+                        eqBanner.classList.remove('hidden');
+                        eqBanner.classList.add('numbers-only-hero');
+                        eqBanner.innerHTML = '<span class="numbers-only-equation">' + p.equation + '</span>';
+                    }
+                } else if (state.questionStyle === 'word') {
+                    if (promptText) {
+                        promptText.classList.remove('hidden');
+                        promptText.textContent = p.story;
+                    }
+                    if (eqBanner) {
+                        eqBanner.classList.add('hidden');
+                    }
+                } else {
+                    // visual mode
+                    if (promptText) {
+                        promptText.classList.remove('hidden');
+                        promptText.textContent = p.story;
+                    }
+                    if (eqBanner) {
+                        eqBanner.classList.remove('hidden', 'numbers-only-hero');
+                        eqBanner.textContent = p.equation;
+                    }
+                }
+
+                renderVisualStage(p);
+
+                if (answersGrid) {
+                    answersGrid.innerHTML = '';
+                    p.choices.forEach(function (val) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'answer-btn';
+                        btn.textContent = String(val);
+                        btn.addEventListener('click', function () {
+                            handleAnswerSelection(val, btn);
+                        });
+                        answersGrid.appendChild(btn);
+                    });
+                }
+
+                if (guideSpeech) {
+                    guideSpeech.textContent = state.questionStyle === 'visual'
+                        ? 'Tap any gem or item to count out loud, then pick the matching spell!'
+                        : 'Solve the spell to attack! Need visual counters? Tap 💡 Hint!';
+                }
+            }
+
+            // ==================== ANSWER EVALUATION & COMBAT ====================
+            function handleAnswerSelection(selectedVal, btnEl) {
+                if (state.isTransitioning || !state.currentProblem) return;
+
+                const p = state.currentProblem;
+                const heroObj = HERO_CLASSES[state.heroClass] || HERO_CLASSES.knight;
+                const roster = getActiveRoster();
+                const monster = roster[state.floorIndex % roster.length];
+                const speechEl = document.getElementById('guideSpeech');
+                const monsterBubble = document.getElementById('monsterBubble');
+
+                if (selectedVal === p.answer) {
+                    state.isTransitioning = true;
+                    playSound('hit');
+                    btnEl.classList.add('correct-hit');
+
+                    // Disable all buttons during hit animation
+                    const allBtns = document.querySelectorAll('.answer-btn');
+                    allBtns.forEach(function (b) { b.disabled = true; });
+
+                    // Hero lunge + spell projectile + monster hit animation
+                    const heroSprite = document.getElementById('heroSpriteBox');
+                    const monsterSprite = document.getElementById('monsterSpriteBox');
+                    const stageEl = document.querySelector('.combatants-stage');
+                    const monsterCol = document.getElementById('monsterColumn');
+
+                    if (heroSprite) {
+                        heroSprite.classList.remove('hero-lunge');
+                        void heroSprite.offsetWidth;
+                        heroSprite.classList.add('hero-lunge');
+                    }
+
+                    if (stageEl) {
+                        const bolt = document.createElement('div');
+                        bolt.className = 'spell-projectile';
+                        bolt.textContent = heroObj.spellEmoji;
+                        stageEl.appendChild(bolt);
+                        window.setTimeout(function () {
+                            if (bolt.parentNode) bolt.parentNode.removeChild(bolt);
+                        }, 600);
+                    }
+
+                    // Award gems
+                    const gemReward = state.difficulty === 'master' ? 2 : 1;
+                    state.gems += gemReward;
+                    persistSaveData();
+                    updateHudCounts();
+
+                    // Deduct Monster HP
+                    state.monsterHp = Math.max(0, state.monsterHp - 1);
+                    updateMonsterHpBar();
+
+                    if (monsterSprite) {
+                        monsterSprite.classList.remove('monster-hit');
+                        void monsterSprite.offsetWidth;
+                        monsterSprite.classList.add('monster-hit');
+                    }
+
+                    if (monsterCol) {
+                        const callout = document.createElement('div');
+                        callout.className = 'floating-callout';
+                        callout.textContent = '💥 -1 HP! +' + gemReward + ' 💎';
+                        monsterCol.appendChild(callout);
+                        window.setTimeout(function () {
+                            if (callout.parentNode) callout.parentNode.removeChild(callout);
+                        }, 980);
+                    }
+
+                    if (state.monsterHp <= 0) {
+                        if (monsterBubble) {
+                            monsterBubble.textContent = '"Whoa! Your math magic defeated me!"';
+                        }
+                        if (speechEl) {
+                            speechEl.textContent = '🌟 Direct Hit! ' + monster.name + ' was defeated!';
+                        }
+
+                        window.setTimeout(function () {
+                            state.isTransitioning = false;
+                            if (state.floorIndex + 1 >= roster.length) {
+                                completeDungeonRun();
+                            } else {
+                                state.floorIndex++;
+                                const nextMonster = roster[state.floorIndex];
+                                state.monsterMaxHp = nextMonster.hp;
+                                state.monsterHp = nextMonster.hp;
+                                updateArenaUI();
+                                state.currentProblem = generateProblem();
+                                renderProblemBoard();
+                            }
+                        }, 1250);
+                    } else {
+                        if (monsterBubble) {
+                            monsterBubble.textContent = '"Ouch! ' + state.monsterHp + ' HP left! Try another spell!"';
+                        }
+                        if (speechEl) {
+                            speechEl.textContent = '⚡ Great hit! Cast one more spell to finish ' + monster.name + '!';
+                        }
+
+                        window.setTimeout(function () {
+                            state.isTransitioning = false;
+                            state.currentProblem = generateProblem();
+                            renderProblemBoard();
+                        }, 1150);
+                    }
+                } else {
+                    // WRONG ANSWER -> Deduct 1 Hero Heart
+                    playSound('shield');
+                    btnEl.classList.add('wrong-try');
+                    btnEl.disabled = true;
+
+                    state.heroHearts = Math.max(0, state.heroHearts - 1);
+                    updateHeroHeartsUI();
+
+                    const monsterSprite = document.getElementById('monsterSpriteBox');
+                    const heroCol = document.getElementById('heroColumn');
+
+                    if (monsterSprite) {
+                        monsterSprite.classList.remove('monster-wiggle');
+                        void monsterSprite.offsetWidth;
+                        monsterSprite.classList.add('monster-wiggle');
+                    }
+
+                    if (heroCol) {
+                        const callout = document.createElement('div');
+                        callout.className = 'floating-callout';
+                        callout.style.color = '#fb7185';
+                        callout.textContent = '💔 -1 Heart!';
+                        heroCol.appendChild(callout);
+                        window.setTimeout(function () {
+                            if (callout.parentNode) callout.parentNode.removeChild(callout);
+                        }, 980);
+                    }
+
+                    if (state.heroHearts <= 0) {
+                        state.isTransitioning = true;
+                        if (monsterBubble) {
+                            monsterBubble.textContent = '"Roar! Your shield hearts are empty!"';
+                        }
+                        if (speechEl) {
+                            speechEl.textContent = '💔 All 3 shield hearts were broken! Retreating to recharge...';
+                        }
+
+                        window.setTimeout(function () {
+                            state.isTransitioning = false;
+                            const defeatSub = document.getElementById('defeatSubtitle');
+                            if (defeatSub) {
+                                defeatSub.textContent = monster.name + ' broke your shield hearts on ' + monster.floorTitle + '. Recharge your 3 hearts and jump back in!';
+                            }
+                            showScreen('defeatScreen');
+                        }, 1150);
+                        return;
+                    }
+
+                    if (monsterBubble) {
+                        monsterBubble.textContent = '"Gotcha! You lost 1 heart (' + state.heroHearts + ' left)!"';
+                    }
+                    if (speechEl) {
+                        speechEl.textContent = '💔 Ouch! -1 Heart (' + state.heroHearts + ' left)! Press 💡 Hint or pick another spell!';
+                    }
+                }
+            }
+
+            // ==================== ARENA & HUD UI UPDATES ====================
+            function updateHeroHeartsUI() {
+                const heartsRow = document.getElementById('heroHeartsRow');
+                if (!heartsRow) return;
+                const fullHearts = Math.max(0, state.heroHearts);
+                const emptyHearts = Math.max(0, 3 - fullHearts);
+                heartsRow.textContent = '❤️'.repeat(fullHearts) + '🤍'.repeat(emptyHearts);
+            }
+
+            function updateMonsterHpBar() {
+                const hpFill = document.getElementById('monsterHpFill');
+                const hpText = document.getElementById('monsterHpText');
+                const pct = state.monsterMaxHp > 0
+                    ? Math.max(0, Math.round((state.monsterHp / state.monsterMaxHp) * 100))
+                    : 0;
+                if (hpFill) hpFill.style.width = pct + '%';
+                if (hpText) hpText.textContent = state.monsterHp + '/' + state.monsterMaxHp + ' HP';
+            }
+
+            function updateArenaUI() {
+                const heroObj = HERO_CLASSES[state.heroClass] || HERO_CLASSES.knight;
+                const roster = getActiveRoster();
+                const monster = roster[state.floorIndex % roster.length];
+
+                const floorBadge = document.getElementById('floorBadge');
+                const heroNameLabel = document.getElementById('heroNameLabel');
+                const heroSpriteBox = document.getElementById('heroSpriteBox');
+                const monsterNameLabel = document.getElementById('monsterNameLabel');
+                const monsterSpriteBox = document.getElementById('monsterSpriteBox');
+                const monsterBubble = document.getElementById('monsterBubble');
+
+                if (floorBadge) floorBadge.textContent = monster.floorTitle;
+                if (heroNameLabel) heroNameLabel.textContent = heroObj.name;
+                if (heroSpriteBox) heroSpriteBox.innerHTML = heroObj.svg;
+                updateHeroHeartsUI();
+
+                if (monsterNameLabel) monsterNameLabel.textContent = monster.name;
+                if (monsterSpriteBox) monsterSpriteBox.innerHTML = monster.svg;
+                if (monsterBubble) monsterBubble.textContent = monster.taunt;
+                updateMonsterHpBar();
+                syncStyleButtons();
+            }
+
+            function updateHudCounts() {
+                const gemEl = document.getElementById('gemCountDisplay');
+                const stickerEl = document.getElementById('stickerCountDisplay');
+                if (gemEl) gemEl.textContent = String(state.gems);
+                if (stickerEl) stickerEl.textContent = String(state.unlockedStickers.length);
+            }
+
+            function syncStyleButtons() {
+                document.querySelectorAll('#styleSelectorRow .choice-pill').forEach(function (btn) {
+                    if (btn.getAttribute('data-style') === state.questionStyle) {
+                        btn.classList.add('style-active');
+                    } else {
+                        btn.classList.remove('style-active');
+                    }
+                });
+
+                document.querySelectorAll('#arenaStyleBar .mini-style-btn').forEach(function (btn) {
+                    if (btn.getAttribute('data-style') === state.questionStyle) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+            }
+
+            function showScreen(screenId) {
+                ['startScreen', 'gameScreen', 'victoryScreen', 'defeatScreen'].forEach(function (id) {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        if (id === screenId) {
+                            el.classList.remove('hidden');
+                            el.style.display = '';
+                        } else {
+                            el.classList.add('hidden');
+                            el.style.display = 'none';
+                        }
+                    }
+                });
+
+                const homeBtn = document.getElementById('homeBtn');
+                if (homeBtn) {
+                    if (screenId === 'startScreen') {
+                        homeBtn.classList.add('hidden');
+                    } else {
+                        homeBtn.classList.remove('hidden');
+                    }
+                }
+            }
+
+            function startDungeonRun(difficultyKey) {
+                state.difficulty = difficultyKey || state.difficulty || 'apprentice';
+                state.floorIndex = 0;
+                state.heroHearts = 3;
+                state.isTransitioning = false;
+                state.hintUsed = false;
+
+                const roster = getActiveRoster();
+                state.monsterMaxHp = roster[0].hp;
+                state.monsterHp = roster[0].hp;
+
+                playSound('click');
+                showScreen('gameScreen');
+                updateArenaUI();
+                state.currentProblem = generateProblem();
+                renderProblemBoard();
+            }
+
+            function completeDungeonRun() {
+                playSound('victory');
+                const bonusGems = state.difficulty === 'master' ? 15 : 8;
+                state.gems += bonusGems;
+
+                // Unlock next locked sticker (prioritize legendary stickers on master mode)
+                let candidatePool = state.difficulty === 'master'
+                    ? STICKERS.slice().reverse()
+                    : STICKERS;
+                let chosenSticker = candidatePool.find(function (s) {
+                    return state.unlockedStickers.indexOf(s.id) === -1;
+                });
+                if (!chosenSticker) {
+                    chosenSticker = pickRandom(STICKERS);
+                } else {
+                    state.unlockedStickers.push(chosenSticker.id);
+                }
+
+                persistSaveData();
+                updateHudCounts();
+
+                const emojiEl = document.getElementById('unlockedStickerEmoji');
+                const nameEl = document.getElementById('unlockedStickerName');
+                const bonusEl = document.getElementById('victoryBonusText');
+                if (emojiEl) emojiEl.textContent = chosenSticker.emoji;
+                if (nameEl) nameEl.textContent = chosenSticker.name;
+                if (bonusEl) bonusEl.textContent = '+' + bonusGems + ' Bonus Gems Awarded!';
+
+                showScreen('victoryScreen');
+            }
+
+            function openTrophyModal() {
+                playSound('click');
+                const grid = document.getElementById('stickerGrid');
+                const modal = document.getElementById('trophyModal');
+                if (grid) {
+                    grid.innerHTML = '';
+                    STICKERS.forEach(function (st) {
+                        const isUnlocked = state.unlockedStickers.indexOf(st.id) !== -1;
+                        const tile = document.createElement('div');
+                        tile.className = 'sticker-tile ' + (isUnlocked ? 'unlocked' : 'locked');
+                        tile.innerHTML =
+                            '<span class="emoji">' + (isUnlocked ? st.emoji : '❓') + '</span>' +
+                            '<strong style="display:block; font-size:0.82rem; color:#1e1b4b;">' +
+                            (isUnlocked ? st.name : 'Locked Sticker') +
+                            '</strong>';
+                        grid.appendChild(tile);
+                    });
+                }
+                if (modal) modal.classList.remove('hidden');
+            }
+
+            function speakCurrentQuestion() {
+                playSound('click');
+                if (!state.currentProblem) return;
+                const textToRead = state.currentProblem.story;
+                try {
+                    if ('speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                        const utter = new SpeechSynthesisUtterance(textToRead);
+                        utter.rate = 0.94;
+                        utter.pitch = 1.08;
+                        window.speechSynthesis.speak(utter);
+                    }
+                } catch (e) {
+                    // Ignore speech synthesis errors
+                }
+                const speechEl = document.getElementById('guideSpeech');
+                if (speechEl) {
+                    speechEl.textContent = '🔊 ' + textToRead;
+                }
+            }
+
+            function triggerHint() {
+                playSound('click');
+                if (!state.currentProblem) return;
+                state.hintUsed = true;
+                renderVisualStage(state.currentProblem);
+
+                const speechEl = document.getElementById('guideSpeech');
+                if (speechEl) {
+                    speechEl.textContent = '💡 Hint: ' + state.currentProblem.hintText;
+                }
+
+                // Sequentially highlight countable tokens if present
+                const tokens = document.querySelectorAll('#visualStage .count-token:not(.crossed):not(.tens-bar)');
+                tokens.forEach(function (tok, idx) {
+                    window.setTimeout(function () {
+                        if (!tok.querySelector('.token-badge')) {
+                            tok.classList.add('counted');
+                            const badge = document.createElement('span');
+                            badge.className = 'token-badge';
+                            badge.textContent = String(idx + 1);
+                            tok.appendChild(badge);
+                        }
+                    }, idx * 140);
+                });
+            }
+
+            // ==================== INITIALIZATION & EVENT WIRING ====================
+            function createStarfield() {
+                const container = document.getElementById('bgStars');
+                if (!container) return;
+                for (let i = 0; i < 28; i++) {
+                    const star = document.createElement('div');
+                    star.className = 'star-dot';
+                    const size = randInt(2, 5);
+                    star.style.width = size + 'px';
+                    star.style.height = size + 'px';
+                    star.style.left = randInt(1, 98) + '%';
+                    star.style.top = randInt(1, 96) + '%';
+                    star.style.animationDelay = (Math.random() * 3).toFixed(2) + 's';
+                    container.appendChild(star);
+                }
+            }
+
+            function initApp() {
+                createStarfield();
+                updateHudCounts();
+
+                // Hero Selection
+                document.querySelectorAll('#heroPickerGrid .hero-card').forEach(function (card) {
+                    card.addEventListener('click', function () {
+                        playSound('click');
+                        state.heroClass = card.getAttribute('data-hero') || 'knight';
+                        document.querySelectorAll('#heroPickerGrid .hero-card').forEach(function (c) {
+                            c.classList.remove('active');
+                        });
+                        card.classList.add('active');
+                    });
+                });
+
+                // Question Style Selection (Start Screen & Arena Quick Switcher)
+                document.querySelectorAll('[data-style]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        playSound('click');
+                        state.questionStyle = btn.getAttribute('data-style') || 'visual';
+                        syncStyleButtons();
+                        if (!document.getElementById('gameScreen').classList.contains('hidden')) {
+                            renderProblemBoard();
+                        }
+                    });
+                });
+
+                // Topic Focus Selection
+                document.querySelectorAll('#topicSelectorRow .choice-pill').forEach(function (pill) {
+                    pill.addEventListener('click', function () {
+                        playSound('click');
+                        state.topicFilter = pill.getAttribute('data-topic') || 'all';
+                        document.querySelectorAll('#topicSelectorRow .choice-pill').forEach(function (p) {
+                            p.classList.remove('active');
+                        });
+                        pill.classList.add('active');
+                    });
+                });
+
+                // Difficulty Start Buttons
+                document.querySelectorAll('[data-difficulty]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        const diff = btn.getAttribute('data-difficulty') || 'apprentice';
+                        startDungeonRun(diff);
+                    });
+                });
+
+                // Arena Tools
+                const readBtn = document.getElementById('readAloudBtn');
+                if (readBtn) readBtn.addEventListener('click', speakCurrentQuestion);
+
+                const hintBtn = document.getElementById('hintBtn');
+                if (hintBtn) hintBtn.addEventListener('click', triggerHint);
+
+                // Navigation & Modal Buttons
+                const homeBtn = document.getElementById('homeBtn');
+                if (homeBtn) {
+                    homeBtn.addEventListener('click', function () {
+                        playSound('click');
+                        showScreen('startScreen');
+                    });
+                }
+
+                const nextQuestBtn = document.getElementById('nextQuestBtn');
+                if (nextQuestBtn) {
+                    nextQuestBtn.addEventListener('click', function () {
+                        startDungeonRun(state.difficulty);
+                    });
+                }
+
+                const retryQuestBtn = document.getElementById('retryQuestBtn');
+                if (retryQuestBtn) {
+                    retryQuestBtn.addEventListener('click', function () {
+                        startDungeonRun(state.difficulty);
+                    });
+                }
+
+                const defeatHomeBtn = document.getElementById('defeatHomeBtn');
+                if (defeatHomeBtn) {
+                    defeatHomeBtn.addEventListener('click', function () {
+                        playSound('click');
+                        showScreen('startScreen');
+                    });
+                }
+
+                const trophyBtn = document.getElementById('trophyBtn');
+                if (trophyBtn) trophyBtn.addEventListener('click', openTrophyModal);
+
+                const victoryTrophyBtn = document.getElementById('victoryTrophyBtn');
+                if (victoryTrophyBtn) victoryTrophyBtn.addEventListener('click', openTrophyModal);
+
+                const closeTrophyBtn = document.getElementById('closeTrophyBtn');
+                if (closeTrophyBtn) {
+                    closeTrophyBtn.addEventListener('click', function () {
+                        playSound('click');
+                        document.getElementById('trophyModal').classList.add('hidden');
+                    });
+                }
+
+                const trophyModal = document.getElementById('trophyModal');
+                if (trophyModal) {
+                    trophyModal.addEventListener('click', function (e) {
+                        if (e.target === trophyModal) {
+                            trophyModal.classList.add('hidden');
+                        }
+                    });
+                }
+
+                const soundToggleBtn = document.getElementById('soundToggleBtn');
+                if (soundToggleBtn) {
+                    soundToggleBtn.addEventListener('click', function () {
+                        state.soundOn = !state.soundOn;
+                        const icon = document.getElementById('soundIcon');
+                        const lbl = document.getElementById('soundLabel');
+                        if (icon) icon.textContent = state.soundOn ? '🔊' : '🔇';
+                        if (lbl) lbl.textContent = state.soundOn ? 'Sound On' : 'Muted';
+                        if (state.soundOn) playSound('click');
+                    });
+                }
+
+                // Always start cleanly on the Dungeon Entrance screen
+                showScreen('startScreen');
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initApp);
+            } else {
+                initApp();
+            }
+        })();
+    </script>
+</body>
+</html>
